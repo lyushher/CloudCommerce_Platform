@@ -19,6 +19,12 @@ class Order(Base):
         default=uuid4,
     )
 
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.user_id"),
+        nullable=True,
+        index=True,
+    )
+
     customer_name: Mapped[str] = mapped_column(
         String(100),
         nullable=False

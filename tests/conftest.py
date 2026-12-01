@@ -8,6 +8,9 @@ from sqlalchemy.pool import StaticPool
 from app.core.database import Base, get_db
 from app.main import app
 
+from uuid import UUID
+from app.models.user import User
+
 TEST_DATABASE_URL = "sqlite+pysqlite:///:memory:"
 
 engine = create_engine(TEST_DATABASE_URL, 
@@ -75,3 +78,28 @@ def authenticated_client(client: TestClient) -> TestClient:
     token = login.json()["access_token"]
     client.headers["Authorization"] = f"Bearer {token}"
     return client
+
+@pytest.fixture
+def admin_client(client: TestClient, db_session: Session) -> Generator[TestClient, None, None]:
+    credentials = {
+        "email": "admin-test@example.com",
+        "password": "password123",
+    }
+
+    registration = client.post(
+        "/users",
+        json={**credentials, "username": "admin_test"},
+    )
+    assert registration.status_code == 201
+
+    user = db_session.get(User, UUID(registration.json()["user_id"]))
+    assert user is not None
+    user.role = "admin"
+    db_session.commit()
+
+    login = client.post("/auth/login", json=credentials)
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    with TestClient(app, headers={"Authorization": f"Bearer {token}"}) as admin:
+        yield admin
