@@ -54,3 +54,24 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def authenticated_client(client: TestClient) -> TestClient:
+    credentials = {
+        "email": "authenticated@example.com",
+        "password": "password123",
+    }
+
+    registration = client.post(
+        "/users",
+        json={**credentials, "username": "authenticated"},
+    )
+    assert registration.status_code == 201
+
+    login = client.post("/auth/login", json=credentials)
+    assert login.status_code == 200
+
+    token = login.json()["access_token"]
+    client.headers["Authorization"] = f"Bearer {token}"
+    return client

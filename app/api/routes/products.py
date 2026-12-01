@@ -13,12 +13,19 @@ from app.schemas.products import (
     ProductUpdateRequest,
 )
 
+from app.api.dependencies import get_current_user
+
 router = APIRouter(prefix="/products", tags=["Products"])
 
 DatabaseSession = Annotated[Session, Depends(get_db)]
 
 
-@router.post("", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=ProductResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_current_user)],
+)
 def create_product(product_data: ProductCreateRequest, db: DatabaseSession) -> Product:
     product = Product(
         name = product_data.name,
@@ -59,7 +66,11 @@ def get_product(product_id: UUID, db: DatabaseSession) -> Product:
 
 
 
-@router.put("/{product_id}", response_model=ProductResponse)
+@router.put(
+    "/{product_id}",
+    response_model=ProductResponse,
+    dependencies=[Depends(get_current_user)],
+)
 def update_product(product_id: UUID, product_data: ProductUpdateRequest,
                     db: DatabaseSession) -> Product:
     product = db.get(Product, product_id)
@@ -82,7 +93,11 @@ def update_product(product_id: UUID, product_data: ProductUpdateRequest,
 
 
 
-@router.delete( "/{product_id}",status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{product_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_user)],
+)
 def delete_product(product_id: UUID, db: DatabaseSession) -> None:
     product = db.get(Product, product_id)
 

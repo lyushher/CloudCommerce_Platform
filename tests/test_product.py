@@ -6,8 +6,8 @@ from decimal import Decimal
 
 
 
-def test_create_product(client: TestClient) -> None:
-    response = client.post("/products", json={
+def test_create_product(authenticated_client: TestClient) -> None:
+    response = authenticated_client.post("/products", json={
         "name": "Mechanical Keyboard",
         "description": "Wireless mechanical keyboard",
         "price": "89.99",
@@ -31,8 +31,8 @@ def test_create_product(client: TestClient) -> None:
 
 
 
-def test_get_product_by_id(client: TestClient) -> None:
-    create_response = client.post("/products", json={
+def test_get_product_by_id(authenticated_client: TestClient) -> None:
+    create_response = authenticated_client.post("/products", json={
         "name": "Laptop",
         "description": "Developer laptop",
         "price": "1499.99",
@@ -45,7 +45,7 @@ def test_get_product_by_id(client: TestClient) -> None:
 
     product_id = create_response.json()["product_id"]
 
-    response = client.get(f"/products/{product_id}")
+    response = authenticated_client.get(f"/products/{product_id}")
 
     assert response.status_code == 200
     assert response.json()["product_id"] == product_id
@@ -54,10 +54,10 @@ def test_get_product_by_id(client: TestClient) -> None:
 
 
 def test_create_product_is_persisted(
-        client: TestClient,
+        authenticated_client: TestClient,
         db_session: Session) -> None:
     
-    response = client.post("/products", json={
+    response = authenticated_client.post("/products", json={
         "name": "Database Keyboard",
         "description": "Product persistence test",
         "price": "99.99",
