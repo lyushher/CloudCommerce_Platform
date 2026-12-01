@@ -27,9 +27,10 @@ def test_protected_endpoint_requires_token(
     assert response.headers["WWW-Authenticate"] == "Bearer"
 
 def test_product_reads_are_public(
-    client: TestClient, authenticated_client: TestClient
+    client: TestClient,
+    admin_client: TestClient,
 ) -> None:
-    created = authenticated_client.post(
+    created = admin_client.post(
         "/products",
         json={
             "name": "Public Test Product",
@@ -41,9 +42,6 @@ def test_product_reads_are_public(
     )
     assert created.status_code == 201
     product_id = created.json()["product_id"]
-
-    # Both fixtures share the same client, so remove its token before reading.
-    client.headers.pop("Authorization")
 
     listing = client.get("/products")
     assert listing.status_code == 200

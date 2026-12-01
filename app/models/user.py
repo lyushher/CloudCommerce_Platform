@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, String, CheckConstraint
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
@@ -8,6 +8,9 @@ from app.core.database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("role IN ('customer', 'admin')", name="ck_users_role"),
+    )
 
     user_id: Mapped[UUID] = mapped_column(
         PGUUID(as_uuid=True),
@@ -44,4 +47,11 @@ class User(Base):
         DateTime(timezone=True),
         nullable= False,
         default=lambda: datetime.now(UTC)
+    )
+
+    role: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="customer",
+        server_default="customer",
     )

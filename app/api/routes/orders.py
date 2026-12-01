@@ -10,6 +10,10 @@ from app.models.product import Product
 from app.models.order import Order, OrderItem
 from app.schemas.orders import OrderCreateRequest, OrderResponse, OrderStatus
 
+from typing import Annotated
+
+from app.api.dependencies import get_current_user
+from app.models.user import User
 
 
 router = APIRouter(prefix="/orders", tags=["Orders"])
@@ -17,8 +21,13 @@ router = APIRouter(prefix="/orders", tags=["Orders"])
 
 
 @router.post("", response_model = OrderResponse, status_code = status.HTTP_201_CREATED)
-def create_order(order_data: OrderCreateRequest, db: Session = Depends(get_db)) -> Order:
+def create_order(
+    order_data: OrderCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> Order:
     validated_products: list[tuple[Product, int]] = []
+    current_user: Annotated[User, Depends(get_current_user)]
 
     for item in order_data.items:
         product = db.get(Product, item.product_id)
@@ -38,7 +47,7 @@ def create_order(order_data: OrderCreateRequest, db: Session = Depends(get_db)) 
                         for product, quantity in validated_products)
 
     db_order = Order(customer_name=order_data.customer_name, total_amount=Decimal(total_amount),
-                      status=OrderStatus.pending)
+                      status=OrderStatus.pending, user_id=current_user.user_id)
 
     
     for product, quantity in validated_products:
@@ -64,34 +73,44 @@ def create_order(order_data: OrderCreateRequest, db: Session = Depends(get_db)) 
     return db_order
 
 
-@router.get("", response_model = list[OrderResponse])
-def list_orders(db: Session=Depends(get_db)) -> list[Order]:
-    return(
-        db.execute(
-            select(Order)
-            .options(selectinload(Order.items))
-            .order_by(Order.created_at.desc())
-        )
-        .scalars()
-        .all()
+@router.get("", response_model=list[OrderResponse])
+def list_orders(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> list[Order]:
+    statement = (
+        select(Order)
+        .options(selectinload(Order.items))
+        .order_by(Order.created_at.desc())
     )
 
+    if current_user.role != "admin":
+        statement = statement.where(Order.user_id == current_user.user_id)
 
-@router.get("/{order_id}", response_model = OrderResponse)
-def get_order(order_id: UUID,
-              db: Session = Depends(get_db)) -> Order:
-    order = (
-        db.execute(
-            select(Order)
-            .options(selectinload(Order.items))
-            .where(Order.order_id == order_id)
-        )
-        .scalar_one_or_none()
+    return list(db.scalars(statement).all())
+
+
+@router.get("/{order_id}", response_model=OrderResponse)
+def get_order(
+    order_id: UUID,
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> Order:
+    statement = (
+        select(Order)
+        .options(selectinload(Order.items))
+        .where(Order.order_id == order_id)
     )
+
+    if current_user.role != "admin":
+        statement = statement.where(Order.user_id == current_user.user_id)
+
+    order = db.execute(statement).scalar_one_or_none()
 
     if order is None:
         raise HTTPException(
-            status_code = status.HTTP_404_NOT_FOUND,
-            detail="Order not found")
-    
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Order not found",
+        )
+
     return order
