@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 
 
-def create_test_product(client: TestClient) -> dict:
-    response = client.post("/products", json={
+def create_test_product(authenticated_client: TestClient) -> dict:
+    response = authenticated_client.post("/products", json={
         "name": "Test Laptop",
         "description": "Laptop created for inventory tests",
         "price": "1200.00",
@@ -17,10 +17,10 @@ def create_test_product(client: TestClient) -> dict:
     assert response.status_code == 201
     return response.json()
 
-def test_list_inventory(client: TestClient) -> None:
-    product = create_test_product(client)
+def test_list_inventory(authenticated_client: TestClient) -> None:
+    product = create_test_product(authenticated_client)
 
-    response = client.get("/inventory")
+    response = authenticated_client.get("/inventory")
 
     assert response.status_code == 200
 
@@ -33,10 +33,10 @@ def test_list_inventory(client: TestClient) -> None:
     assert data[0]["is_active"] is True
 
 
-def test_get_inventory_by_product_id(client: TestClient) -> None:
-    product = create_test_product(client)
+def test_get_inventory_by_product_id(authenticated_client: TestClient) -> None:
+    product = create_test_product(authenticated_client)
 
-    response = client.get(f"/inventory/{product['product_id']}")
+    response = authenticated_client.get(f"/inventory/{product['product_id']}")
 
     assert response.status_code == 200
 
@@ -48,10 +48,10 @@ def test_get_inventory_by_product_id(client: TestClient) -> None:
     assert data["is_active"] is True
 
 
-def test_update_inventory(client: TestClient) -> None:
-    product = create_test_product(client)
+def test_update_inventory(authenticated_client: TestClient) -> None:
+    product = create_test_product(authenticated_client)
 
-    response = client.put(f"/inventory/{product['product_id']}", json={"stock_quantity": 50})
+    response = authenticated_client.put(f"/inventory/{product['product_id']}", json={"stock_quantity": 50})
 
     assert response.status_code ==200
 
@@ -61,27 +61,27 @@ def test_update_inventory(client: TestClient) -> None:
     assert data["stock_quantity"] == 50
 
 
-def test_negative_stock_is_rejected(client: TestClient) -> None:
-    product = create_test_product(client)
+def test_negative_stock_is_rejected(authenticated_client: TestClient) -> None:
+    product = create_test_product(authenticated_client)
 
-    response = client.put(f"/inventory/{product['product_id']}", json={"stock_quantity": -1})
+    response = authenticated_client.put(f"/inventory/{product['product_id']}", json={"stock_quantity": -1})
 
     assert response.status_code == 422
 
 
-def test_missing_product_returns_404(client: TestClient) -> None:
-    response = client.get("/inventory/11111111-1111-1111-1111-111111111111")
+def test_missing_product_returns_404(authenticated_client: TestClient) -> None:
+    response = authenticated_client.get("/inventory/11111111-1111-1111-1111-111111111111")
 
     assert response.status_code == 404
     assert response.json() == {"detail": "Product not found"}
 
 
 
-def test_inventory_update_is_persisted(client: TestClient,
+def test_inventory_update_is_persisted(authenticated_client: TestClient,
                                         db_session: Session) -> None:
-    product = create_test_product(client)
+    product = create_test_product(authenticated_client)
 
-    response = client.put(f"/inventory/{product['product_id']}",
+    response = authenticated_client.put(f"/inventory/{product['product_id']}",
                           json={"stock_quantity": 42})
 
     assert response.status_code == 200

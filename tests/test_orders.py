@@ -6,8 +6,8 @@ from app.models.order import Order
 from fastapi.testclient import TestClient
 
 
-def test_create_order(client: TestClient) -> None:
-    product_response = client.post("/products", json={
+def test_create_order(authenticated_client: TestClient) -> None:
+    product_response = authenticated_client.post("/products", json={
         "name": "Keyboard",
         "description": "Mechanical keyboard",
         "category": "Accessories",
@@ -19,7 +19,7 @@ def test_create_order(client: TestClient) -> None:
 
     product = product_response.json()   
 
-    response = client.post("/orders", json={
+    response = authenticated_client.post("/orders", json={
         "customer_name": "Firdevs",
         "items" : [{
             "product_id": product["product_id"],
@@ -37,15 +37,15 @@ def test_create_order(client: TestClient) -> None:
     assert data["total_amount"] == "179.98"
     assert data["status"] == "PENDING"
 
-    inventory_response = client.get(f"/inventory/{product['product_id']}")
+    inventory_response = authenticated_client.get(f"/inventory/{product['product_id']}")
 
     assert inventory_response.status_code == 200
     assert inventory_response.json()["stock_quantity"] == 8
 
 
 
-def test_create_order_with_missing_product_returns_404(client: TestClient) -> None:
-    response = client.post(
+def test_create_order_with_missing_product_returns_404(authenticated_client: TestClient) -> None:
+    response = authenticated_client.post(
         "/orders",
         json={
             "customer_name": "Firdevs",
@@ -65,8 +65,8 @@ def test_create_order_with_missing_product_returns_404(client: TestClient) -> No
 
 
 
-def test_create_order_with_insufficient_stock_returns_409(client: TestClient) -> None:
-    product_response = client.post(
+def test_create_order_with_insufficient_stock_returns_409(authenticated_client: TestClient) -> None:
+    product_response = authenticated_client.post(
         "/products",
         json={
             "name": "Keyboard",
@@ -80,7 +80,7 @@ def test_create_order_with_insufficient_stock_returns_409(client: TestClient) ->
     assert product_response.status_code == 201
     product = product_response.json()
 
-    response = client.post(
+    response = authenticated_client.post(
         "/orders",
         json={
             "customer_name": "Firdevs",
@@ -99,8 +99,8 @@ def test_create_order_with_insufficient_stock_returns_409(client: TestClient) ->
     assert response.json()["detail"] == "Insufficient stock for Keyboard"
 
 
-def test_create_order_with_inactive_product_returns_400(client: TestClient) -> None:
-    product_response = client.post(
+def test_create_order_with_inactive_product_returns_400(authenticated_client: TestClient) -> None:
+    product_response = authenticated_client.post(
         "/products",
         json={
             "name": "Keyboard",
@@ -114,13 +114,13 @@ def test_create_order_with_inactive_product_returns_400(client: TestClient) -> N
     assert product_response.status_code == 201
     product = product_response.json()
 
-    update_response = client.put(f"/products/{product['product_id']}", json={"is_active": False})
+    update_response = authenticated_client.put(f"/products/{product['product_id']}", json={"is_active": False})
 
     assert update_response.status_code == 200
     assert update_response.json()["is_active"] is False
 
     
-    response = client.post(
+    response = authenticated_client.post(
         "/orders",
         json={
             "customer_name": "Firdevs",
@@ -140,8 +140,8 @@ def test_create_order_with_inactive_product_returns_400(client: TestClient) -> N
 
 
 
-def test_list_orders_returns_persisted_orders(client: TestClient) -> None:
-    product_response = client.post("/products", json={
+def test_list_orders_returns_persisted_orders(authenticated_client: TestClient) -> None:
+    product_response = authenticated_client.post("/products", json={
             "name": "Mouse",
             "description": "Wireless Mouse",
             "category": "Accessories",
@@ -152,7 +152,7 @@ def test_list_orders_returns_persisted_orders(client: TestClient) -> None:
     assert product_response.status_code == 201
     product = product_response.json()
 
-    create_response = client.post("/orders",json={
+    create_response = authenticated_client.post("/orders",json={
         "customer_name": "Firdevs",
         "items": [
             {
@@ -167,7 +167,7 @@ def test_list_orders_returns_persisted_orders(client: TestClient) -> None:
     assert create_response.status_code == 201
     created_order = create_response.json()
 
-    response = client.get("/orders")
+    response = authenticated_client.get("/orders")
 
     assert response.status_code == 200
 
@@ -179,8 +179,8 @@ def test_list_orders_returns_persisted_orders(client: TestClient) -> None:
     assert orders[0]["items"][0]["product_id"] == product["product_id"]
 
 
-def test_get_order_returns_persisted_order(client: TestClient) -> None:
-    product_response = client.post(
+def test_get_order_returns_persisted_order(authenticated_client: TestClient) -> None:
+    product_response = authenticated_client.post(
         "/products",
         json={
             "name": "Monitor",
@@ -194,7 +194,7 @@ def test_get_order_returns_persisted_order(client: TestClient) -> None:
     assert product_response.status_code == 201
     product = product_response.json()
 
-    create_response = client.post(
+    create_response = authenticated_client.post(
         "/orders",
         json={
             "customer_name": "Firdevs",
@@ -212,7 +212,7 @@ def test_get_order_returns_persisted_order(client: TestClient) -> None:
     assert create_response.status_code == 201
     created_order = create_response.json()
 
-    response = client.get(f"/orders/{created_order['order_id']}")
+    response = authenticated_client.get(f"/orders/{created_order['order_id']}")
 
     assert response.status_code == 200
 
@@ -224,18 +224,18 @@ def test_get_order_returns_persisted_order(client: TestClient) -> None:
     assert order["items"][0]["product_name"] == "Monitor"
 
 
-def test_get_missing_order_returns_404(client: TestClient) -> None:
-    response = client.get(f"/orders/{uuid4()}")
+def test_get_missing_order_returns_404(authenticated_client: TestClient) -> None:
+    response = authenticated_client.get(f"/orders/{uuid4()}")
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Order not found"
 
 
 def test_created_order_and_items_are_persisted(
-    client: TestClient,
+    authenticated_client: TestClient,
     db_session: Session) -> None:
 
-    product_response = client.post(
+    product_response = authenticated_client.post(
         "/products",
         json={
             "name": "Persistence Mouse",
@@ -249,7 +249,7 @@ def test_created_order_and_items_are_persisted(
     assert product_response.status_code == 201
     product = product_response.json()
 
-    order_response = client.post(
+    order_response = authenticated_client.post(
         "/orders",
         json={
             "customer_name": "Firdevs",
