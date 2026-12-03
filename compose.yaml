@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: cloudcommerce
+      POSTGRES_USER: cloudcommerce
+      POSTGRES_PASSWORD: local-dev-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cloudcommerce", "-d", "cloudcommerce"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: "postgresql+psycopg://cloudcommerce:local-dev-password@db:5432/cloudcommerce"
+      JWT_SECRET_KEY: "local-compose-dev-key-not-for-production"
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
